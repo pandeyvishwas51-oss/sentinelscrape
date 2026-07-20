@@ -1,0 +1,35 @@
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: probe-node
+  namespace: sentinelscrape
+spec:
+  selector:
+    matchLabels:
+      app: probe-node
+  template:
+    metadata:
+      labels:
+        app: probe-node
+    spec:
+      containers:
+        - name: probe-node
+          image: sentinel-probe:latest
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: CONTROLLER_URL
+              value: http://controller:8000
+            - name: REDIS_URL
+              value: redis://redis:6379/0
+            - name: NODE_ID
+              valueFrom:
+                fieldRef:
+                  fieldPath: spec.nodeName
+            - name: PROBE_TIMEOUT_SECONDS
+              value: "30"
+          resources:
+            requests:
+              cpu: "100m"
+              memory: 512Mi
+            limits:
+              memory: 2Gi
