@@ -12,6 +12,7 @@ from src.probe_node.browser_launcher import BrowserLauncher
 from src.probe_node.consistency_checker import ConsistencyChecker
 from src.probe_node.response_classifier import ResponseClassifier
 from src.shared.models import FingerprintProfile, ProbeResult
+from src.shared.url_safety import UnsafeProbeURLError, validate_probe_url
 from src.shared.utils import ensure_url
 
 logger = logging.getLogger(__name__)
@@ -26,6 +27,12 @@ class ProbeExecutor:
         self.launcher = BrowserLauncher(playwright)
         self.classifier = ResponseClassifier()
         self.consistency = ConsistencyChecker()
+        # Fail closed on unresolved hosts at execution time (SSRF defense in depth)
+        self.resolve_dns = os.getenv("PROBE_URL_RESOLVE_DNS", "true").lower() in (
+            "1",
+            "true",
+            "yes",
+        )
 
     async def execute(
         self, target: str, profile: FingerprintProfile, job_id: str = ""
@@ -33,6 +40,25 @@ class ProbeExecutor:
         url = ensure_url(target)
         start = datetime.utcnow()
         browser = None
+
+        try:
+            validate_probe_url(
+                url,
+                resolve_dns=self.resolve_dns,
+                allow_unresolved=False,
+            )
+        except UnsafeProbeURLError as e:
+            logger.warning(
+                "Refusing unsafe probe target url=%s job=%s: %s", url, job_id, e
+            )
+            return ProbeResult(
+                profile=profile,
+                success=False,
+                response_type="error",
+                challenge_type=None,
+                latency_ms=0.0,
+                fingerprint_consistency_score=0.0,
+            )
 
         try:
             browser, context = await self.launcher.launch_with_context(profile)

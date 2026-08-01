@@ -17,6 +17,7 @@ from src.sentinel_controller.core.patch_engine import PatchEngine, PatchValidato
 from src.sentinel_controller.db import postgres as db
 from src.sentinel_controller.db import redis_client
 from src.shared.models import FingerprintProfile, ProbeResult
+from src.shared.url_safety import UnsafeProbeURLError, validate_probe_url
 from src.shared.utils import ensure_url, normalize_domain, utcnow_naive
 
 logger = logging.getLogger(__name__)
@@ -124,6 +125,24 @@ class ProbeScheduler:
     async def _dispatch_probes(self, target: dict):
         domain = target["domain"]
         url = ensure_url(target.get("url") or domain)
+        try:
+            validate_probe_url(
+                url,
+                resolve_dns=settings.PROBE_URL_RESOLVE_DNS,
+                # Scheduler should not enqueue jobs we already know are unsafe.
+                # If DNS is temporarily down, skip this tick rather than enqueue
+                # a URL the probe node will reject (or worse, hit after rebinding).
+                allow_unresolved=False,
+            )
+        except UnsafeProbeURLError as e:
+            logger.error(
+                "Skipping probe dispatch for %s — unsafe/unresolved URL %s: %s",
+                domain,
+                url,
+                e,
+            )
+            return
+
         profiles = self._generate_variation_matrix(domain)
 
         for profile in profiles:

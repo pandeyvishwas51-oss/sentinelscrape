@@ -72,10 +72,18 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
+# CORS: '*' + credentials is unsafe/invalid in browsers. If origins are '*',
+# disable credentials. Production should set CORS_ORIGINS explicitly.
+_cors_origins = [o.strip() for o in settings.CORS_ORIGINS.split(",") if o.strip()]
+_allow_credentials = True
+if not _cors_origins or _cors_origins == ["*"]:
+    _cors_origins = ["*"]
+    _allow_credentials = False
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
+    allow_origins=_cors_origins,
+    allow_credentials=_allow_credentials,
     allow_methods=["*"],
     allow_headers=["*"],
 )
@@ -94,7 +102,14 @@ async def health_check():
 
 @app.get("/ready")
 async def readiness_check():
-    """Readiness probe. Checks DB and Redis connectivity."""
+    """
+    Readiness probe. Checks DB and Redis connectivity.
+
+    Returns HTTP 503 when dependencies are down so orchestrators
+    (Docker/K8s) stop routing traffic until the control plane is usable.
+    """
+    from fastapi.responses import JSONResponse
+
     checks = {"database": False, "redis": False}
     try:
         from src.sentinel_controller.db.postgres import fetchval
@@ -111,10 +126,13 @@ async def readiness_check():
         pass
 
     ready = all(checks.values())
-    return {
+    body = {
         "status": "ready" if ready else "not_ready",
         "checks": checks,
     }
+    if not ready:
+        return JSONResponse(status_code=503, content=body)
+    return body
 
 
 def main():

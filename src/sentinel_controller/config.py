@@ -69,6 +69,25 @@ class Settings(BaseSettings):
     ADMIN_API_KEY: Optional[str] = Field(
         default=None, description="Admin API key for sensitive ops"
     )
+    ALLOW_UNAUTHENTICATED_ADMIN: bool = Field(
+        default=True,
+        description=(
+            "When ADMIN_API_KEY is empty, allow admin routes (local/dev only). "
+            "Set false in shared/prod so missing keys fail closed."
+        ),
+    )
+    CORS_ORIGINS: str = Field(
+        default="*",
+        description=(
+            "Comma-separated allowed CORS origins. "
+            "Use explicit origins in production; '*' disables credentials."
+        ),
+    )
+    # When True, probe URL DNS must resolve and must not point at private IPs.
+    PROBE_URL_RESOLVE_DNS: bool = Field(
+        default=True,
+        description="Resolve probe hostnames and reject private/link-local results",
+    )
 
 
 settings = Settings()

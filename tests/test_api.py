@@ -25,10 +25,15 @@ def test_health(client):
 
 def test_ready_endpoint_exists(client):
     resp = client.get("/ready")
-    assert resp.status_code == 200
+    # 503 when Postgres/Redis are down (correct for K8s); 200 when both healthy
+    assert resp.status_code in (200, 503)
     data = resp.json()
     assert "status" in data
     assert "checks" in data
+    if resp.status_code == 503:
+        assert data["status"] == "not_ready"
+    else:
+        assert data["status"] == "ready"
 
 
 def test_fingerprint_unknown_domain(client):

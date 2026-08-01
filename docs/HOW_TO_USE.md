@@ -98,6 +98,7 @@ python -m src.probe_node.main
 ```bash
 curl -X POST http://localhost:8000/api/v1/admin/targets \
   -H "Content-Type: application/json" \
+  -H "X-Sentinel-API-Key: $ADMIN_API_KEY" \
   -d '{
     "domain": "httpbin.org",
     "url": "https://httpbin.org/get",
@@ -105,6 +106,12 @@ curl -X POST http://localhost:8000/api/v1/admin/targets \
     "probe_interval_minutes": 5
   }'
 ```
+
+Notes:
+- `url` host must match `domain` (or be a subdomain).
+- Private / loopback / cloud-metadata URLs are rejected (SSRF protection).
+- If `ADMIN_API_KEY` is set in `.env`, the header is required on **all** `/admin/*` routes.
+- For production, set `ALLOW_UNAUTHENTICATED_ADMIN=false`.
 
 Only probe sites you own or are allowed to test.
 

@@ -133,7 +133,7 @@ WS /ws/v1/patches  →  { "domain": "shop.example", "patch": "canvas_use_real", 
 5. **A/B test** — control (prod) vs treatments; Wilson CI + success threshold  
 6. **Deploy** — `active_patches` + WebSocket → scrapers  
 
-Deep dive: [ARCHITECTURE.md](./ARCHITECTURE.md) · use cases: [docs/USE_CASES.md](./docs/USE_CASES.md)
+Deep dive: [ARCHITECTURE.md](./ARCHITECTURE.md) · use cases: [docs/USE_CASES.md](./docs/USE_CASES.md) · security: [docs/SECURITY.md](./docs/SECURITY.md)
 
 ---
 
